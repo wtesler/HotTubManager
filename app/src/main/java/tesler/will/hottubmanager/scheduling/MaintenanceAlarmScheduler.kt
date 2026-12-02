@@ -63,7 +63,6 @@ class MaintenanceAlarmScheduler(
             val triggerAt = scheduleCalculator.computeNextReminderTrigger(
                 effectiveDueDate = effectiveDue,
                 reminderTime = prefs.reminderTime,
-                advanceNoticeDays = prefs.advanceNoticeDays,
                 overdueFrequency = prefs.overdueFrequency,
                 lastOverdueNotifiedDate = lastNotified
             )

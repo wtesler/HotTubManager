@@ -43,17 +43,12 @@ class ScheduleCalculator(
     }
 
     fun computeUrgency(
-        daysUntilDue: Long,
-        advanceNoticeDays: Int
+        daysUntilDue: Long
     ): UrgencyLevel = when {
         daysUntilDue < 0 -> UrgencyLevel.OVERDUE
         daysUntilDue == 0L -> UrgencyLevel.DUE_TODAY
-        daysUntilDue <= advanceNoticeDays.coerceAtLeast(1) -> UrgencyLevel.DUE_SOON
+        daysUntilDue == 1L -> UrgencyLevel.DUE_SOON
         else -> UrgencyLevel.UPCOMING
-    }
-
-    fun computeAdvanceReminderDate(effectiveDueDate: LocalDate, advanceDays: Int): LocalDate {
-        return effectiveDueDate.minusDays(advanceDays.coerceAtLeast(0).toLong())
     }
 
     fun compute24HourFilterCleanTime(step6CompletedAt: Instant): Instant {
@@ -62,12 +57,11 @@ class ScheduleCalculator(
 
     /**
      * Determines the next Instant when an alarm should fire for a task,
-     * taking into account advance notice, due date, and overdue repeat frequency.
+     * firing on the due date at [reminderTime] and repeating according to [overdueFrequency] if overdue.
      */
     fun computeNextReminderTrigger(
         effectiveDueDate: LocalDate,
         reminderTime: LocalTime,
-        advanceNoticeDays: Int,
         overdueFrequency: OverdueFrequency,
         lastOverdueNotifiedDate: LocalDate?
     ): Instant? {
@@ -75,18 +69,9 @@ class ScheduleCalculator(
         val zone = nowZdt.zone
         val today = nowZdt.toLocalDate()
 
-        val candidateDates = buildList {
-            if (advanceNoticeDays > 0) {
-                add(computeAdvanceReminderDate(effectiveDueDate, advanceNoticeDays))
-            }
-            add(effectiveDueDate)
-        }.distinct().sorted()
-
-        for (date in candidateDates) {
-            val triggerZdt = ZonedDateTime.of(date, reminderTime, zone)
-            if (triggerZdt.isAfter(nowZdt)) {
-                return triggerZdt.toInstant()
-            }
+        val dueDateTrigger = ZonedDateTime.of(effectiveDueDate, reminderTime, zone)
+        if (dueDateTrigger.isAfter(nowZdt) && lastOverdueNotifiedDate != effectiveDueDate) {
+            return dueDateTrigger.toInstant()
         }
 
         // We are on or past effectiveDueDate and today's trigger window may have passed, or task is overdue.
@@ -114,7 +99,6 @@ class ScheduleCalculator(
     fun shouldNotifyDuringReconcile(
         effectiveDueDate: LocalDate,
         reminderTime: LocalTime,
-        advanceNoticeDays: Int,
         overdueFrequency: OverdueFrequency,
         lastNotifiedDate: LocalDate?
     ): Boolean {
@@ -132,7 +116,6 @@ class ScheduleCalculator(
             val daysSinceLastNotif = ChronoUnit.DAYS.between(lastNotifiedDate, today)
             return daysSinceLastNotif >= interval
         }
-        if (daysLeft == 0L) return true
-        return advanceNoticeDays > 0 && daysLeft == advanceNoticeDays.toLong()
+        return daysLeft == 0L
     }
 }

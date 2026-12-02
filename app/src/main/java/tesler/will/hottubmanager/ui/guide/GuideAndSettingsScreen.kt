@@ -131,7 +131,6 @@ fun GuideRouteScreen(
             context.startActivity(intent)
         },
         onReminderTimeChange = viewModel::setReminderTime,
-        onAdvanceDaysChange = viewModel::setAdvanceNoticeDays,
         onOverdueFrequencyChange = viewModel::setOverdueFrequency,
         onSendTestNotification = viewModel::sendTestNotification,
         onOpenFullHistory = onOpenFullHistory
@@ -149,7 +148,6 @@ fun GuideAndSettingsContent(
     onOpenAppNotificationSettings: () -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
     onReminderTimeChange: (LocalTime) -> Unit,
-    onAdvanceDaysChange: (Int) -> Unit,
     onOverdueFrequencyChange: (OverdueFrequency) -> Unit,
     onSendTestNotification: () -> Unit,
     onOpenFullHistory: () -> Unit
@@ -326,20 +324,6 @@ fun GuideAndSettingsContent(
                         }
                     }
 
-                    Text("Advance Notice", style = MaterialTheme.typography.labelLarge)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(0 to "None", 1 to "1 day", 3 to "3 days", 7 to "1 wk").forEach { (days, label) ->
-                            FilterChip(
-                                selected = uiState.preferences.advanceNoticeDays == days,
-                                onClick = { onAdvanceDaysChange(days) },
-                                label = { Text(label) }
-                            )
-                        }
-                    }
-
                     Text("Overdue Reminder Frequency", style = MaterialTheme.typography.labelLarge)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -448,7 +432,6 @@ private fun GuidePreview() {
             onOpenAppNotificationSettings = {},
             onOpenExactAlarmSettings = {},
             onReminderTimeChange = {},
-            onAdvanceDaysChange = {},
             onOverdueFrequencyChange = {},
             onSendTestNotification = {},
             onOpenFullHistory = {}

@@ -72,11 +72,11 @@ Run from `W:\AndroidProjects\HotTubManager` (or via Android Studio Gradle tools)
 - **Domain (`domain/`)** — Pure Kotlin, Android-free for fast JVM testing:
   - `model/DomainModels.kt` — `TaskType`, `SafetyBadge`, `IntervalUnit`, `TimerPreset`, `DueStatus`, `OverdueFrequency`.
   - `ls450dx/Ls450dxSpecs.kt` — Canonical specs for all recurring checklists, startup steps, F1/F2 walkthrough, chemistry targets/doses.
-  - `scheduler/ScheduleCalculator.kt` & `AlarmScheduler.kt` — Calendar math (`plusMonths`/`plusWeeks`), advance-notice/overdue alarm calculation, scheduler interface.
+  - `scheduler/ScheduleCalculator.kt` & `AlarmScheduler.kt` — Calendar math (`plusMonths`/`plusWeeks`), day-of/overdue alarm calculation, scheduler interface.
   - `chemistry/WaterBalanceAdvisor.kt` — Strict-order dosing engine.
 - **Data (`data/`)**:
   - `db/HotTubDatabase.kt`, `Converters.kt`, `dao/*`, `entity/*` — 5 Room tables (`maintenance_tasks`, `fill_cycles`, `maintenance_logs`, `startup_sessions`, `water_tests`).
-  - `prefs/UserPreferencesStore.kt` — Preferences DataStore (onboarding flag, reminder `LocalTime`, advance notice days, overdue frequency, `ActiveTimerState`).
+  - `prefs/UserPreferencesStore.kt` — Preferences DataStore (onboarding flag, reminder `LocalTime` defaulting to `9:00 AM`, overdue frequency, `ActiveTimerState`).
   - `repository/MaintenanceRepository.kt` (implements `MaintenanceScheduleAnchorer`), `StartupRepository.kt`, `ChemistryRepository.kt`.
 - **Scheduling & Notifications (`scheduling/`)**:
   - `NotificationHelper.kt` — 4 channels (`maintenance_reminders`, `startup_followups`, `active_timers`, `timer_alerts`), deep-link intents, `Snooze 1 Day` / `Dismiss` actions, `sendTestNotification()`.
@@ -92,7 +92,7 @@ Run from `W:\AndroidProjects\HotTubManager` (or via Android Studio Gradle tools)
 ## 4. Test Suite
 
 - **JVM Unit Tests (`app/src/test/.../`)**:
-  - `ScheduleCalculatorTest.kt` — Month-end clamping, 4-week 28-day cadence, advance notice, overdue checks, 24h follow-up timing.
+  - `ScheduleCalculatorTest.kt` — Month-end clamping, 4-week 28-day cadence, day-of 9:00 AM triggers, overdue checks, 24h follow-up timing.
   - `WaterBalanceAdvisorTest.kt` — Empty input start step, strict TA -> pH -> CH priority, manual override mode, exact nudge doses.
   - `StartupRepositoryTest.kt` — Step progression, Step 6 -> 24h alarm scheduling & optional anchor reset, Step 7 completion.
   - `MaintenanceRepositoryTest.kt` — `snoozeTaskUntil` earlier & later than `nextDueDate`, non-destructive backfill seeding.

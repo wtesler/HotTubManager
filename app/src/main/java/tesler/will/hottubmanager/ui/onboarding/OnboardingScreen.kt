@@ -36,7 +36,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -132,7 +131,6 @@ fun OnboardingRouteScreen(
             context.startActivity(intent)
         },
         onReminderTimeChange = viewModel::setReminderTime,
-        onAdvanceDaysChange = viewModel::setAdvanceNoticeDays,
         onStepChange = viewModel::setStep,
         onSetExistingMode = viewModel::setExistingTubMode,
         onDateSelected = viewModel::setTaskLastCompletedDate,
@@ -151,7 +149,6 @@ fun OnboardingScreenContent(
     onRequestNotificationPermission: () -> Unit,
     onRequestExactAlarmPermission: () -> Unit,
     onReminderTimeChange: (LocalTime) -> Unit,
-    onAdvanceDaysChange: (Int) -> Unit,
     onStepChange: (Int) -> Unit,
     onSetExistingMode: (Boolean) -> Unit,
     onDateSelected: (TaskType, LocalDate) -> Unit,
@@ -304,19 +301,6 @@ fun OnboardingScreenContent(
                             }
                             OutlinedButton(onClick = { showTimePicker = true }) {
                                 Text("Change Time")
-                            }
-                        }
-                        Text("Advance Notice", style = MaterialTheme.typography.labelLarge)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            listOf(0 to "None", 1 to "1 day", 3 to "3 days", 7 to "1 wk").forEach { (days, label) ->
-                                FilterChip(
-                                    selected = uiState.advanceNoticeDays == days,
-                                    onClick = { onAdvanceDaysChange(days) },
-                                    label = { Text(label) }
-                                )
                             }
                         }
                     }
@@ -495,7 +479,6 @@ private fun OnboardingStep0Preview() {
             onRequestNotificationPermission = {},
             onRequestExactAlarmPermission = {},
             onReminderTimeChange = {},
-            onAdvanceDaysChange = {},
             onStepChange = {},
             onSetExistingMode = {},
             onDateSelected = { _, _ -> },

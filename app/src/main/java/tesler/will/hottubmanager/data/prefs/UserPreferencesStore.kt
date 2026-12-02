@@ -35,7 +35,6 @@ data class ActiveTimerState(
 data class UserPreferences(
     val onboardingCompleted: Boolean = false,
     val reminderTime: LocalTime = LocalTime.of(9, 0),
-    val advanceNoticeDays: Int = 1,
     val overdueFrequency: OverdueFrequency = OverdueFrequency.DAILY,
     val activeTimer: ActiveTimerState? = null
 )
@@ -53,7 +52,6 @@ class UserPreferencesStore(private val context: Context) : MaintenancePreference
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val REMINDER_HOUR = intPreferencesKey("reminder_hour")
         val REMINDER_MINUTE = intPreferencesKey("reminder_minute")
-        val ADVANCE_NOTICE_DAYS = intPreferencesKey("advance_notice_days")
         val OVERDUE_FREQUENCY = stringPreferencesKey("overdue_frequency")
         val ACTIVE_TIMER_JSON = stringPreferencesKey("active_timer_json")
         fun lastNotifiedEpochDayKey(taskType: TaskType) =
@@ -75,7 +73,6 @@ class UserPreferencesStore(private val context: Context) : MaintenancePreference
         UserPreferences(
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             reminderTime = LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59)),
-            advanceNoticeDays = prefs[Keys.ADVANCE_NOTICE_DAYS] ?: 1,
             overdueFrequency = overdueFreq,
             activeTimer = activeTimer
         )
@@ -92,10 +89,6 @@ class UserPreferencesStore(private val context: Context) : MaintenancePreference
             it[Keys.REMINDER_HOUR] = time.hour
             it[Keys.REMINDER_MINUTE] = time.minute
         }
-    }
-
-    suspend fun setAdvanceNoticeDays(days: Int) {
-        context.dataStore.edit { it[Keys.ADVANCE_NOTICE_DAYS] = days }
     }
 
     suspend fun setOverdueFrequency(frequency: OverdueFrequency) {

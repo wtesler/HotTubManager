@@ -51,7 +51,6 @@ class MaintenanceReconcileWorker(
             if (container.scheduleCalculator.shouldNotifyDuringReconcile(
                     effectiveDueDate = effectiveDue,
                     reminderTime = prefs.reminderTime,
-                    advanceNoticeDays = prefs.advanceNoticeDays,
                     overdueFrequency = prefs.overdueFrequency,
                     lastNotifiedDate = lastNotified
                 )

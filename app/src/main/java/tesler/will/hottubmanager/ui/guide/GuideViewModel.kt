@@ -79,13 +79,6 @@ class GuideViewModel(
         }
     }
 
-    fun setAdvanceNoticeDays(days: Int) {
-        viewModelScope.launch {
-            preferencesStore.setAdvanceNoticeDays(days)
-            alarmScheduler.rescheduleAll()
-        }
-    }
-
     fun setOverdueFrequency(frequency: OverdueFrequency) {
         viewModelScope.launch {
             preferencesStore.setOverdueFrequency(frequency)

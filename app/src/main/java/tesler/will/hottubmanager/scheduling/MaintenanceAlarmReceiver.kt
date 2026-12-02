@@ -39,8 +39,10 @@ class MaintenanceAlarmReceiver : BroadcastReceiver() {
                                     task.snoozedUntilDate
                                 )
                                 val daysUntilDue = container.scheduleCalculator.daysUntilDue(effectiveDue, today)
-                                container.notificationHelper.showMaintenanceReminder(taskType, daysUntilDue)
-                                container.preferencesStore.setLastNotifiedDate(taskType, today)
+                                if (daysUntilDue <= 0L) {
+                                    container.notificationHelper.showMaintenanceReminder(taskType, daysUntilDue)
+                                    container.preferencesStore.setLastNotifiedDate(taskType, today)
+                                }
                             }
                         }
                         container.alarmScheduler.rescheduleAll()

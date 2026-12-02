@@ -10,7 +10,7 @@ Every maintenance cadence, cartridge setting, filter-cycle programming sequence,
 
 - **First-Run Onboarding**
   - Guides setup for `POST_NOTIFICATIONS` and optional `SCHEDULE_EXACT_ALARM` ("Alarms & Reminders").
-  - Configures preferred daily reminder time (default `9:00 AM`) and advance notice (`1 day` default).
+  - Configures preferred daily reminder time (default `9:00 AM`, firing on the day each task is due).
   - Initializes either a **Fresh Fill Today** (launches the 7-step Startup Sequence) or an **Already Running Tub** (backdates each of the 6 recurring maintenance tasks).
 
 - **Maintenance Dashboard & Interactive Checklists**

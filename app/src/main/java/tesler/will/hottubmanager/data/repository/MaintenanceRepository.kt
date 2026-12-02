@@ -1,7 +1,7 @@
 package tesler.will.hottubmanager.data.repository
 
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import tesler.will.hottubmanager.data.db.HotTubDatabase
 import tesler.will.hottubmanager.data.db.dao.FillCycleDao
 import tesler.will.hottubmanager.data.db.dao.MaintenanceDao
@@ -30,10 +30,7 @@ class MaintenanceRepository(
 ) : MaintenanceScheduleAnchorer {
 
     fun observeTaskStatuses(): Flow<List<TaskStatus>> {
-        return combine(
-            maintenanceDao.observeAllTasks(),
-            preferencesStore.preferencesFlow
-        ) { tasks, prefs ->
+        return maintenanceDao.observeAllTasks().map { tasks ->
             val today = scheduleCalculator.today()
             tasks.map { entity ->
                 val spec = Ls450dxSpecs.specFor(entity.taskType)
@@ -42,7 +39,7 @@ class MaintenanceRepository(
                     entity.snoozedUntilDate
                 )
                 val daysLeft = scheduleCalculator.daysUntilDue(effectiveDue, today)
-                val urgency = scheduleCalculator.computeUrgency(daysLeft, prefs.advanceNoticeDays)
+                val urgency = scheduleCalculator.computeUrgency(daysLeft)
                 TaskStatus(
                     id = entity.id,
                     spec = spec,

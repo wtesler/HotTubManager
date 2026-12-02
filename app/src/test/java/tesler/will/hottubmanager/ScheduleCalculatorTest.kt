@@ -78,15 +78,15 @@ class ScheduleCalculatorTest {
     @Test
     fun `urgency classification reflects overdue, due today, due soon, upcoming`() {
         val calc = ScheduleCalculator()
-        assertEquals(UrgencyLevel.OVERDUE, calc.computeUrgency(-1, 1))
-        assertEquals(UrgencyLevel.DUE_TODAY, calc.computeUrgency(0, 1))
-        assertEquals(UrgencyLevel.DUE_SOON, calc.computeUrgency(1, 1))
-        assertEquals(UrgencyLevel.DUE_SOON, calc.computeUrgency(3, 3))
-        assertEquals(UrgencyLevel.UPCOMING, calc.computeUrgency(5, 3))
+        assertEquals(UrgencyLevel.OVERDUE, calc.computeUrgency(-1))
+        assertEquals(UrgencyLevel.DUE_TODAY, calc.computeUrgency(0))
+        assertEquals(UrgencyLevel.DUE_SOON, calc.computeUrgency(1))
+        assertEquals(UrgencyLevel.UPCOMING, calc.computeUrgency(2))
+        assertEquals(UrgencyLevel.UPCOMING, calc.computeUrgency(5))
     }
 
     @Test
-    fun `next reminder trigger picks advance notice before due date`() {
+    fun `next reminder trigger schedules for 9 AM on the due date, not the day before`() {
         val now = ZonedDateTime.of(2026, 11, 21, 8, 0, 0, 0, zone)
         val calc = calculatorAt(now)
         val due = LocalDate.of(2026, 11, 25)
@@ -94,12 +94,45 @@ class ScheduleCalculatorTest {
         val trigger = calc.computeNextReminderTrigger(
             effectiveDueDate = due,
             reminderTime = LocalTime.of(9, 0),
-            advanceNoticeDays = 1,
             overdueFrequency = OverdueFrequency.DAILY,
             lastOverdueNotifiedDate = null
         )
 
-        val expected = ZonedDateTime.of(2026, 11, 24, 9, 0, 0, 0, zone).toInstant()
+        val expected = ZonedDateTime.of(2026, 11, 25, 9, 0, 0, 0, zone).toInstant()
+        assertEquals(expected, trigger)
+    }
+
+    @Test
+    fun `next reminder trigger on day before due date still targets 9 AM on due date`() {
+        val now = ZonedDateTime.of(2026, 11, 24, 8, 0, 0, 0, zone)
+        val calc = calculatorAt(now)
+        val due = LocalDate.of(2026, 11, 25)
+
+        val trigger = calc.computeNextReminderTrigger(
+            effectiveDueDate = due,
+            reminderTime = LocalTime.of(9, 0),
+            overdueFrequency = OverdueFrequency.DAILY,
+            lastOverdueNotifiedDate = null
+        )
+
+        val expected = ZonedDateTime.of(2026, 11, 25, 9, 0, 0, 0, zone).toInstant()
+        assertEquals(expected, trigger)
+    }
+
+    @Test
+    fun `next reminder trigger advances past due date when already notified on due date`() {
+        val now = ZonedDateTime.of(2026, 11, 25, 8, 59, 59, 0, zone)
+        val calc = calculatorAt(now)
+        val due = LocalDate.of(2026, 11, 25)
+
+        val trigger = calc.computeNextReminderTrigger(
+            effectiveDueDate = due,
+            reminderTime = LocalTime.of(9, 0),
+            overdueFrequency = OverdueFrequency.DAILY,
+            lastOverdueNotifiedDate = LocalDate.of(2026, 11, 25)
+        )
+
+        val expected = ZonedDateTime.of(2026, 11, 26, 9, 0, 0, 0, zone).toInstant()
         assertEquals(expected, trigger)
     }
 
@@ -112,7 +145,6 @@ class ScheduleCalculatorTest {
         val trigger = calc.computeNextReminderTrigger(
             effectiveDueDate = due,
             reminderTime = LocalTime.of(9, 0),
-            advanceNoticeDays = 1,
             overdueFrequency = OverdueFrequency.OFF,
             lastOverdueNotifiedDate = null
         )
@@ -128,13 +160,40 @@ class ScheduleCalculatorTest {
         val trigger = calc.computeNextReminderTrigger(
             effectiveDueDate = due,
             reminderTime = LocalTime.of(9, 0),
-            advanceNoticeDays = 1,
             overdueFrequency = OverdueFrequency.EVERY_TWO_DAYS,
             lastOverdueNotifiedDate = LocalDate.of(2026, 11, 24)
         )
         assertNotNull(trigger)
         val expected = ZonedDateTime.of(2026, 11, 26, 9, 0, 0, 0, zone).toInstant()
         assertEquals(expected, trigger)
+    }
+
+    @Test
+    fun `reconcile does not notify the day before due date`() {
+        val now = ZonedDateTime.of(2026, 11, 20, 11, 0, 0, 0, zone)
+        val calc = calculatorAt(now)
+        assertFalse(
+            calc.shouldNotifyDuringReconcile(
+                effectiveDueDate = LocalDate.of(2026, 11, 21),
+                reminderTime = LocalTime.of(9, 0),
+                overdueFrequency = OverdueFrequency.DAILY,
+                lastNotifiedDate = null
+            )
+        )
+    }
+
+    @Test
+    fun `reconcile does not notify on due date before 9 AM`() {
+        val now = ZonedDateTime.of(2026, 11, 21, 8, 59, 0, 0, zone)
+        val calc = calculatorAt(now)
+        assertFalse(
+            calc.shouldNotifyDuringReconcile(
+                effectiveDueDate = LocalDate.of(2026, 11, 21),
+                reminderTime = LocalTime.of(9, 0),
+                overdueFrequency = OverdueFrequency.DAILY,
+                lastNotifiedDate = null
+            )
+        )
     }
 
     @Test
@@ -145,7 +204,6 @@ class ScheduleCalculatorTest {
             calc.shouldNotifyDuringReconcile(
                 effectiveDueDate = LocalDate.of(2026, 11, 21),
                 reminderTime = LocalTime.of(9, 0),
-                advanceNoticeDays = 1,
                 overdueFrequency = OverdueFrequency.DAILY,
                 lastNotifiedDate = null
             )
@@ -154,7 +212,6 @@ class ScheduleCalculatorTest {
             calc.shouldNotifyDuringReconcile(
                 effectiveDueDate = LocalDate.of(2026, 11, 21),
                 reminderTime = LocalTime.of(9, 0),
-                advanceNoticeDays = 1,
                 overdueFrequency = OverdueFrequency.DAILY,
                 lastNotifiedDate = LocalDate.of(2026, 11, 21)
             )

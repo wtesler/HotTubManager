@@ -19,7 +19,6 @@ import java.time.LocalTime
 data class OnboardingUiState(
     val stepIndex: Int = 0, // 0 = permissions & preferences, 1 = setup path / existing dates
     val reminderTime: LocalTime = LocalTime.of(9, 0),
-    val advanceNoticeDays: Int = 1,
     val selectedExistingTubMode: Boolean = false,
     val lastCompletedDates: Map<TaskType, LocalDate> = emptyMap(),
     val isSaving: Boolean = false
@@ -49,10 +48,6 @@ class OnboardingViewModel(
         _uiState.update { it.copy(reminderTime = time) }
     }
 
-    fun setAdvanceNoticeDays(days: Int) {
-        _uiState.update { it.copy(advanceNoticeDays = days) }
-    }
-
     fun setExistingTubMode(existing: Boolean) {
         _uiState.update { it.copy(selectedExistingTubMode = existing) }
     }
@@ -79,7 +74,6 @@ class OnboardingViewModel(
             _uiState.update { it.copy(isSaving = true) }
             val state = _uiState.value
             preferencesStore.setReminderTime(state.reminderTime)
-            preferencesStore.setAdvanceNoticeDays(state.advanceNoticeDays)
             maintenanceRepository.ensureDefaultTasksSeeded()
             startupRepository.startNewStartupSession("Initial Fresh Fill Startup")
             preferencesStore.setOnboardingCompleted(true)
@@ -93,7 +87,6 @@ class OnboardingViewModel(
             _uiState.update { it.copy(isSaving = true) }
             val state = _uiState.value
             preferencesStore.setReminderTime(state.reminderTime)
-            preferencesStore.setAdvanceNoticeDays(state.advanceNoticeDays)
             maintenanceRepository.initializeFromExistingTub(state.lastCompletedDates)
             preferencesStore.setOnboardingCompleted(true)
             onComplete()
