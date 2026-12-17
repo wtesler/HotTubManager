@@ -7,7 +7,8 @@
 /.idea/workspace.xml
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
-/.idea/deploymentTargetSelector.xml
+.idea/shelf
+shelved.patch
 .DS_Store
 /build
 /captures

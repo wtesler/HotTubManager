@@ -13,6 +13,7 @@ import tesler.will.hottubmanager.data.db.entity.MaintenanceLogEntity
 import tesler.will.hottubmanager.data.prefs.UserPreferences
 import tesler.will.hottubmanager.data.prefs.UserPreferencesStore
 import tesler.will.hottubmanager.data.repository.MaintenanceRepository
+import tesler.will.hottubmanager.domain.model.IntervalUnit
 import tesler.will.hottubmanager.domain.model.OverdueFrequency
 import tesler.will.hottubmanager.domain.model.TaskType
 import tesler.will.hottubmanager.scheduling.MaintenanceAlarmScheduler
@@ -83,6 +84,18 @@ class GuideViewModel(
         viewModelScope.launch {
             preferencesStore.setOverdueFrequency(frequency)
             alarmScheduler.rescheduleAll()
+        }
+    }
+
+    fun updateTaskInterval(taskType: TaskType, amount: Int, unit: IntervalUnit) {
+        viewModelScope.launch {
+            maintenanceRepository.updateTaskInterval(taskType, amount, unit)
+        }
+    }
+
+    fun resetAllTaskIntervals() {
+        viewModelScope.launch {
+            maintenanceRepository.resetAllTaskIntervals()
         }
     }
 

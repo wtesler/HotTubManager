@@ -23,8 +23,9 @@ class ScheduleCalculator(
         intervalAmount: Int,
         intervalUnit: IntervalUnit
     ): LocalDate = when (intervalUnit) {
-        IntervalUnit.MONTHS -> completedDate.plusMonths(intervalAmount.toLong())
+        IntervalUnit.DAYS -> completedDate.plusDays(intervalAmount.toLong())
         IntervalUnit.WEEKS -> completedDate.plusWeeks(intervalAmount.toLong())
+        IntervalUnit.MONTHS -> completedDate.plusMonths(intervalAmount.toLong())
     }
 
     fun effectiveDueDate(

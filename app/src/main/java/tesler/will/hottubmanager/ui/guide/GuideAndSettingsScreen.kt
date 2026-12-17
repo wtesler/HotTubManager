@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Warning
@@ -57,7 +58,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import tesler.will.hottubmanager.domain.ls450dx.Ls450dxSpecs
+import tesler.will.hottubmanager.domain.model.IntervalUnit
 import tesler.will.hottubmanager.domain.model.OverdueFrequency
+import tesler.will.hottubmanager.domain.model.TaskType
+import tesler.will.hottubmanager.ui.components.EditTaskIntervalDialog
 import tesler.will.hottubmanager.ui.theme.HotTubTheme
 import tesler.will.hottubmanager.ui.theme.LocalSpaColors
 import java.time.LocalTime
@@ -132,6 +136,8 @@ fun GuideRouteScreen(
         },
         onReminderTimeChange = viewModel::setReminderTime,
         onOverdueFrequencyChange = viewModel::setOverdueFrequency,
+        onUpdateTaskInterval = viewModel::updateTaskInterval,
+        onResetAllTaskIntervals = viewModel::resetAllTaskIntervals,
         onSendTestNotification = viewModel::sendTestNotification,
         onOpenFullHistory = onOpenFullHistory
     )
@@ -149,10 +155,13 @@ fun GuideAndSettingsContent(
     onOpenExactAlarmSettings: () -> Unit,
     onReminderTimeChange: (LocalTime) -> Unit,
     onOverdueFrequencyChange: (OverdueFrequency) -> Unit,
+    onUpdateTaskInterval: (TaskType, Int, IntervalUnit) -> Unit,
+    onResetAllTaskIntervals: () -> Unit,
     onSendTestNotification: () -> Unit,
     onOpenFullHistory: () -> Unit
 ) {
     var showTimePicker by remember { mutableStateOf(false) }
+    var editingIntervalTaskType by remember { mutableStateOf<TaskType?>(null) }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("h:mm a") }
     val logFormatter = remember {
         DateTimeFormatter.ofPattern("MMM d, yyyy").withZone(ZoneId.systemDefault())
@@ -355,6 +364,90 @@ fun GuideAndSettingsContent(
                 }
             }
         }
+
+        // Recurring Task Intervals Card
+        item {
+            val hasCustomIntervals = uiState.preferences.taskIntervals.isNotEmpty()
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                Icons.Default.EventRepeat,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "Recurring Task Intervals",
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                        }
+                        if (hasCustomIntervals) {
+                            TextButton(onClick = onResetAllTaskIntervals) {
+                                Text("Reset All")
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "Customize how often each recurring task repeats. Saved preferences update upcoming due dates automatically.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Ls450dxSpecs.recurringTasks.forEachIndexed { index, spec ->
+                        if (index > 0) HorizontalDivider()
+                        val effectiveInterval = uiState.preferences.effectiveIntervalFor(spec.taskType)
+                        val isCustom = uiState.preferences.taskIntervals.containsKey(spec.taskType)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = spec.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = if (isCustom) {
+                                        "${effectiveInterval.label} • Custom"
+                                    } else {
+                                        effectiveInterval.label
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (isCustom) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            OutlinedButton(onClick = { editingIntervalTaskType = spec.taskType }) {
+                                Text("Edit")
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (showTimePicker) {
@@ -377,6 +470,21 @@ fun GuideAndSettingsContent(
             },
             title = { Text("Preferred Reminder Time") },
             text = { TimePicker(state = state) }
+        )
+    }
+
+    editingIntervalTaskType?.let { taskType ->
+        val spec = Ls450dxSpecs.specFor(taskType)
+        val effective = uiState.preferences.effectiveIntervalFor(taskType)
+        EditTaskIntervalDialog(
+            spec = spec,
+            currentAmount = effective.amount,
+            currentUnit = effective.unit,
+            onDismiss = { editingIntervalTaskType = null },
+            onSave = { amount, unit ->
+                onUpdateTaskInterval(taskType, amount, unit)
+                editingIntervalTaskType = null
+            }
         )
     }
 }
@@ -433,6 +541,8 @@ private fun GuidePreview() {
             onOpenExactAlarmSettings = {},
             onReminderTimeChange = {},
             onOverdueFrequencyChange = {},
+            onUpdateTaskInterval = { _, _, _ -> },
+            onResetAllTaskIntervals = {},
             onSendTestNotification = {},
             onOpenFullHistory = {}
         )

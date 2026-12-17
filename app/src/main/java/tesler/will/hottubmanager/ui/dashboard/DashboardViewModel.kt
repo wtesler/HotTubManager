@@ -12,6 +12,7 @@ import tesler.will.hottubmanager.data.db.entity.StartupSessionEntity
 import tesler.will.hottubmanager.data.prefs.ActiveTimerState
 import tesler.will.hottubmanager.data.repository.MaintenanceRepository
 import tesler.will.hottubmanager.data.repository.StartupRepository
+import tesler.will.hottubmanager.domain.model.IntervalUnit
 import tesler.will.hottubmanager.domain.model.TaskStatus
 import tesler.will.hottubmanager.domain.model.TaskType
 import tesler.will.hottubmanager.domain.model.TimerPreset
@@ -86,6 +87,12 @@ class DashboardViewModel(
     fun snoozeTaskUntil(taskType: TaskType, targetDate: LocalDate) {
         viewModelScope.launch {
             maintenanceRepository.snoozeTaskUntil(taskType, targetDate)
+        }
+    }
+
+    fun updateTaskInterval(taskType: TaskType, amount: Int, unit: IntervalUnit) {
+        viewModelScope.launch {
+            maintenanceRepository.updateTaskInterval(taskType, amount, unit)
         }
     }
 

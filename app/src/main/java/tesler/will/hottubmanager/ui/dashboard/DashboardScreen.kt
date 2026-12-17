@@ -101,6 +101,9 @@ fun DashboardRouteScreen(
             },
             onSnoozeDays = { days -> viewModel.snoozeTask(selectedTask.spec.taskType, days) },
             onSnoozeUntilDate = { date -> viewModel.snoozeTaskUntil(selectedTask.spec.taskType, date) },
+            onUpdateInterval = { amount, unit ->
+                viewModel.updateTaskInterval(selectedTask.spec.taskType, amount, unit)
+            },
             onStartTimer = viewModel::startTimer,
             onCancelTimer = viewModel::cancelTimer,
             onOpenTimersTab = {
@@ -373,7 +376,7 @@ private fun MaintenanceTaskCard(
                         style = MaterialTheme.typography.titleMedium
                     )
                     Text(
-                        text = "${task.spec.intervalLabel} • Due ${task.effectiveDueDate.format(dateFormatter)}",
+                        text = "${task.intervalLabel} • Due ${task.effectiveDueDate.format(dateFormatter)}",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

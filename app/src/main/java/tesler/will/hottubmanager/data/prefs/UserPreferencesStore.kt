@@ -14,7 +14,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import tesler.will.hottubmanager.domain.ls450dx.Ls450dxSpecs
+import tesler.will.hottubmanager.domain.model.IntervalUnit
 import tesler.will.hottubmanager.domain.model.OverdueFrequency
+import tesler.will.hottubmanager.domain.model.TaskInterval
 import tesler.will.hottubmanager.domain.model.TaskType
 import java.time.LocalDate
 import java.time.LocalTime
@@ -36,11 +39,22 @@ data class UserPreferences(
     val onboardingCompleted: Boolean = false,
     val reminderTime: LocalTime = LocalTime.of(9, 0),
     val overdueFrequency: OverdueFrequency = OverdueFrequency.DAILY,
-    val activeTimer: ActiveTimerState? = null
-)
+    val activeTimer: ActiveTimerState? = null,
+    val taskIntervals: Map<TaskType, TaskInterval> = emptyMap()
+) {
+    fun effectiveIntervalFor(taskType: TaskType): TaskInterval {
+        return taskIntervals[taskType] ?: Ls450dxSpecs.specFor(taskType).let {
+            TaskInterval(it.intervalAmount, it.intervalUnit)
+        }
+    }
+}
 
 interface MaintenancePreferences {
     val preferencesFlow: Flow<UserPreferences>
+    suspend fun getPreferences(): UserPreferences
+    suspend fun setTaskInterval(taskType: TaskType, amount: Int, unit: IntervalUnit)
+    suspend fun resetTaskInterval(taskType: TaskType)
+    suspend fun resetAllTaskIntervals()
     suspend fun clearLastNotifiedDate(taskType: TaskType)
 }
 
@@ -56,6 +70,10 @@ class UserPreferencesStore(private val context: Context) : MaintenancePreference
         val ACTIVE_TIMER_JSON = stringPreferencesKey("active_timer_json")
         fun lastNotifiedEpochDayKey(taskType: TaskType) =
             longPreferencesKey("last_notified_day_${taskType.name}")
+        fun taskIntervalAmountKey(taskType: TaskType) =
+            intPreferencesKey("task_interval_amount_${taskType.name}")
+        fun taskIntervalUnitKey(taskType: TaskType) =
+            stringPreferencesKey("task_interval_unit_${taskType.name}")
     }
 
     override val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -69,16 +87,29 @@ class UserPreferencesStore(private val context: Context) : MaintenancePreference
         val activeTimer = timerJson?.let {
             runCatching { json.decodeFromString<ActiveTimerState>(it) }.getOrNull()
         }
+        val taskIntervals = buildMap {
+            for (taskType in TaskType.entries) {
+                val amount = prefs[Keys.taskIntervalAmountKey(taskType)]
+                val unitName = prefs[Keys.taskIntervalUnitKey(taskType)]
+                val unit = unitName?.let {
+                    runCatching { IntervalUnit.valueOf(it) }.getOrNull()
+                }
+                if (amount != null && amount >= 1 && unit != null) {
+                    put(taskType, TaskInterval(amount, unit))
+                }
+            }
+        }
 
         UserPreferences(
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             reminderTime = LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59)),
             overdueFrequency = overdueFreq,
-            activeTimer = activeTimer
+            activeTimer = activeTimer,
+            taskIntervals = taskIntervals
         )
     }
 
-    suspend fun getPreferences(): UserPreferences = preferencesFlow.first()
+    override suspend fun getPreferences(): UserPreferences = preferencesFlow.first()
 
     suspend fun setOnboardingCompleted(completed: Boolean) {
         context.dataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
@@ -93,6 +124,36 @@ class UserPreferencesStore(private val context: Context) : MaintenancePreference
 
     suspend fun setOverdueFrequency(frequency: OverdueFrequency) {
         context.dataStore.edit { it[Keys.OVERDUE_FREQUENCY] = frequency.name }
+    }
+
+    override suspend fun setTaskInterval(taskType: TaskType, amount: Int, unit: IntervalUnit) {
+        val clamped = amount.coerceIn(1, 365)
+        val defaultSpec = Ls450dxSpecs.specFor(taskType)
+        context.dataStore.edit { prefs ->
+            if (clamped == defaultSpec.intervalAmount && unit == defaultSpec.intervalUnit) {
+                prefs.remove(Keys.taskIntervalAmountKey(taskType))
+                prefs.remove(Keys.taskIntervalUnitKey(taskType))
+            } else {
+                prefs[Keys.taskIntervalAmountKey(taskType)] = clamped
+                prefs[Keys.taskIntervalUnitKey(taskType)] = unit.name
+            }
+        }
+    }
+
+    override suspend fun resetTaskInterval(taskType: TaskType) {
+        context.dataStore.edit { prefs ->
+            prefs.remove(Keys.taskIntervalAmountKey(taskType))
+            prefs.remove(Keys.taskIntervalUnitKey(taskType))
+        }
+    }
+
+    override suspend fun resetAllTaskIntervals() {
+        context.dataStore.edit { prefs ->
+            for (taskType in TaskType.entries) {
+                prefs.remove(Keys.taskIntervalAmountKey(taskType))
+                prefs.remove(Keys.taskIntervalUnitKey(taskType))
+            }
+        }
     }
 
     suspend fun setActiveTimer(timer: ActiveTimerState?) {

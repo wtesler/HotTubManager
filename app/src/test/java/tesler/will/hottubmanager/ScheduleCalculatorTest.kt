@@ -9,6 +9,7 @@ import org.junit.Test
 import tesler.will.hottubmanager.domain.model.IntervalUnit
 import tesler.will.hottubmanager.domain.model.OverdueFrequency
 import tesler.will.hottubmanager.domain.model.UrgencyLevel
+import tesler.will.hottubmanager.domain.model.formatIntervalLabel
 import tesler.will.hottubmanager.domain.scheduler.ScheduleCalculator
 import java.time.Clock
 import java.time.Instant
@@ -56,6 +57,19 @@ class ScheduleCalculatorTest {
         val calc = ScheduleCalculator()
         val jan31 = LocalDate.of(2026, 1, 31)
         assertEquals(LocalDate.of(2026, 2, 28), calc.computeNextDueDate(jan31, 1, IntervalUnit.MONTHS))
+    }
+
+    @Test
+    fun `days interval arithmetic and label formatting work for singular and plural`() {
+        val calc = ScheduleCalculator()
+        val start = LocalDate.of(2026, 11, 21)
+        assertEquals(LocalDate.of(2026, 11, 24), calc.computeNextDueDate(start, 3, IntervalUnit.DAYS))
+        assertEquals("Every 1 day", formatIntervalLabel(1, IntervalUnit.DAYS))
+        assertEquals("Every 3 days", formatIntervalLabel(3, IntervalUnit.DAYS))
+        assertEquals("Every 1 week", formatIntervalLabel(1, IntervalUnit.WEEKS))
+        assertEquals("Every 4 weeks", formatIntervalLabel(4, IntervalUnit.WEEKS))
+        assertEquals("Every 1 month", formatIntervalLabel(1, IntervalUnit.MONTHS))
+        assertEquals("Every 4 months", formatIntervalLabel(4, IntervalUnit.MONTHS))
     }
 
     @Test

@@ -39,14 +39,17 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import tesler.will.hottubmanager.data.prefs.ActiveTimerState
+import tesler.will.hottubmanager.domain.model.IntervalUnit
 import tesler.will.hottubmanager.domain.model.TaskStatus
 import tesler.will.hottubmanager.domain.model.TaskType
 import tesler.will.hottubmanager.domain.model.TimerPreset
 import tesler.will.hottubmanager.ui.components.ActiveTimerBanner
 import tesler.will.hottubmanager.ui.components.ChecklistItemRow
+import tesler.will.hottubmanager.ui.components.EditTaskIntervalDialog
 import tesler.will.hottubmanager.ui.components.SafetyBadgeRow
 import java.time.Instant
 import java.time.LocalDate
@@ -63,6 +66,7 @@ fun TaskChecklistSheet(
     onCompleteRefillAndStartStartup: (String) -> Unit,
     onSnoozeDays: (Long) -> Unit,
     onSnoozeUntilDate: (LocalDate) -> Unit,
+    onUpdateInterval: (Int, IntervalUnit) -> Unit,
     onStartTimer: (TimerPreset) -> Unit,
     onCancelTimer: () -> Unit,
     onOpenTimersTab: () -> Unit
@@ -72,6 +76,7 @@ fun TaskChecklistSheet(
     var notes by remember(task.spec.taskType) { mutableStateOf("") }
     var showPastDatePicker by remember { mutableStateOf(false) }
     var showSnoozeDatePicker by remember { mutableStateOf(false) }
+    var showEditIntervalDialog by remember { mutableStateOf(false) }
 
     val allChecked = task.spec.checklistSteps.all { checkedSteps[it.id] == true }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("MMM d, yyyy") }
@@ -93,11 +98,21 @@ fun TaskChecklistSheet(
                 text = task.spec.title,
                 style = MaterialTheme.typography.headlineSmall
             )
-            Text(
-                text = "${task.spec.intervalLabel} • Due ${task.effectiveDueDate.format(dateFormatter)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${task.intervalLabel} • Due ${task.effectiveDueDate.format(dateFormatter)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { showEditIntervalDialog = true }) {
+                    Text("Edit Interval")
+                }
+            }
 
             SafetyBadgeRow(badges = task.spec.badges)
 
@@ -314,5 +329,18 @@ fun TaskChecklistSheet(
         ) {
             DatePicker(state = state)
         }
+    }
+
+    if (showEditIntervalDialog) {
+        EditTaskIntervalDialog(
+            spec = task.spec,
+            currentAmount = task.intervalAmount,
+            currentUnit = task.intervalUnit,
+            onDismiss = { showEditIntervalDialog = false },
+            onSave = { amount, unit ->
+                onUpdateInterval(amount, unit)
+                showEditIntervalDialog = false
+            }
+        )
     }
 }

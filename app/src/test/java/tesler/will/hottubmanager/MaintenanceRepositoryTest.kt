@@ -15,6 +15,9 @@ import tesler.will.hottubmanager.data.db.entity.MaintenanceTaskEntity
 import tesler.will.hottubmanager.data.prefs.MaintenancePreferences
 import tesler.will.hottubmanager.data.prefs.UserPreferences
 import tesler.will.hottubmanager.data.repository.MaintenanceRepository
+import tesler.will.hottubmanager.domain.ls450dx.Ls450dxSpecs
+import tesler.will.hottubmanager.domain.model.IntervalUnit
+import tesler.will.hottubmanager.domain.model.TaskInterval
 import tesler.will.hottubmanager.domain.model.TaskType
 import tesler.will.hottubmanager.domain.scheduler.AlarmScheduler
 import tesler.will.hottubmanager.domain.scheduler.ScheduleCalculator
@@ -63,7 +66,7 @@ class MaintenanceRepositoryTest {
                 taskType = TaskType.BLUE_MINERAL,
                 title = "Replace Blue Mineral Cartridge",
                 intervalAmount = 4,
-                intervalUnit = tesler.will.hottubmanager.domain.model.IntervalUnit.MONTHS,
+                intervalUnit = IntervalUnit.MONTHS,
                 lastCompletedDate = LocalDate.of(2026, 11, 1),
                 nextDueDate = LocalDate.of(2027, 3, 1)
             )
@@ -83,6 +86,45 @@ class MaintenanceRepositoryTest {
         assertEquals(LocalDate.of(2027, 3, 1), maintenanceDao.getTaskByType(TaskType.BLUE_MINERAL)?.nextDueDate)
     }
 
+    @Test
+    fun `updateTaskInterval persists preference, recalculates due date, and applies to future completions`() = runTest {
+        val maintenanceDao = FakeMaintenanceDao()
+        val prefs = FakePreferences()
+        val repo = MaintenanceRepository(
+            maintenanceDao = maintenanceDao,
+            fillCycleDao = FakeFillCycleDao(),
+            preferencesStore = prefs,
+            scheduleCalculator = calculator,
+            alarmScheduler = NoOpAlarmScheduler
+        )
+
+        repo.completeTask(TaskType.TEST_WATER_CHEMISTRY, LocalDate.of(2026, 11, 21))
+        var status = repo.observeTaskStatuses().first().first { it.spec.taskType == TaskType.TEST_WATER_CHEMISTRY }
+        assertEquals(LocalDate.of(2026, 11, 28), status.effectiveDueDate)
+        assertEquals("Every 1 week", status.intervalLabel)
+
+        // Adjust to every 3 days -> recalculates next due from Nov 21 to Nov 24
+        repo.updateTaskInterval(TaskType.TEST_WATER_CHEMISTRY, 3, IntervalUnit.DAYS)
+        status = repo.observeTaskStatuses().first().first { it.spec.taskType == TaskType.TEST_WATER_CHEMISTRY }
+        assertEquals(3, status.intervalAmount)
+        assertEquals(IntervalUnit.DAYS, status.intervalUnit)
+        assertEquals("Every 3 days", status.intervalLabel)
+        assertEquals(LocalDate.of(2026, 11, 24), status.effectiveDueDate)
+        assertEquals(TaskInterval(3, IntervalUnit.DAYS), prefs.getPreferences().taskIntervals[TaskType.TEST_WATER_CHEMISTRY])
+
+        // Completing again uses the saved preference interval
+        repo.completeTask(TaskType.TEST_WATER_CHEMISTRY, LocalDate.of(2026, 11, 24))
+        status = repo.observeTaskStatuses().first().first { it.spec.taskType == TaskType.TEST_WATER_CHEMISTRY }
+        assertEquals(LocalDate.of(2026, 11, 27), status.effectiveDueDate)
+
+        // Resetting restores default 1 week cadence and recalculates next due from Nov 24 -> Dec 1
+        repo.resetAllTaskIntervals()
+        status = repo.observeTaskStatuses().first().first { it.spec.taskType == TaskType.TEST_WATER_CHEMISTRY }
+        assertEquals("Every 1 week", status.intervalLabel)
+        assertEquals(LocalDate.of(2026, 12, 1), status.effectiveDueDate)
+        assertEquals(emptyMap<TaskType, TaskInterval>(), prefs.getPreferences().taskIntervals)
+    }
+
     private object NoOpAlarmScheduler : AlarmScheduler {
         override fun scheduleMaintenanceResync() {}
         override fun schedule24HourFilterClean(triggerAt: Instant) {}
@@ -92,7 +134,29 @@ class MaintenanceRepositoryTest {
     }
 
     private class FakePreferences : MaintenancePreferences {
-        override val preferencesFlow: Flow<UserPreferences> = MutableStateFlow(UserPreferences())
+        private val state = MutableStateFlow(UserPreferences())
+        override val preferencesFlow: Flow<UserPreferences> = state
+        override suspend fun getPreferences(): UserPreferences = state.value
+
+        override suspend fun setTaskInterval(taskType: TaskType, amount: Int, unit: IntervalUnit) {
+            val defaultSpec = Ls450dxSpecs.specFor(taskType)
+            val current = state.value.taskIntervals.toMutableMap()
+            if (amount == defaultSpec.intervalAmount && unit == defaultSpec.intervalUnit) {
+                current.remove(taskType)
+            } else {
+                current[taskType] = TaskInterval(amount, unit)
+            }
+            state.value = state.value.copy(taskIntervals = current)
+        }
+
+        override suspend fun resetTaskInterval(taskType: TaskType) {
+            state.value = state.value.copy(taskIntervals = state.value.taskIntervals - taskType)
+        }
+
+        override suspend fun resetAllTaskIntervals() {
+            state.value = state.value.copy(taskIntervals = emptyMap())
+        }
+
         override suspend fun clearLastNotifiedDate(taskType: TaskType) {}
     }
 

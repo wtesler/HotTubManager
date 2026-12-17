@@ -1,7 +1,7 @@
 package tesler.will.hottubmanager.data.repository
 
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import tesler.will.hottubmanager.data.db.HotTubDatabase
 import tesler.will.hottubmanager.data.db.dao.FillCycleDao
 import tesler.will.hottubmanager.data.db.dao.MaintenanceDao
@@ -10,6 +10,7 @@ import tesler.will.hottubmanager.data.db.entity.MaintenanceLogEntity
 import tesler.will.hottubmanager.data.db.entity.MaintenanceTaskEntity
 import tesler.will.hottubmanager.data.prefs.MaintenancePreferences
 import tesler.will.hottubmanager.domain.ls450dx.Ls450dxSpecs
+import tesler.will.hottubmanager.domain.model.IntervalUnit
 import tesler.will.hottubmanager.domain.model.TaskStatus
 import tesler.will.hottubmanager.domain.model.TaskType
 import tesler.will.hottubmanager.domain.scheduler.AlarmScheduler
@@ -30,10 +31,14 @@ class MaintenanceRepository(
 ) : MaintenanceScheduleAnchorer {
 
     fun observeTaskStatuses(): Flow<List<TaskStatus>> {
-        return maintenanceDao.observeAllTasks().map { tasks ->
+        return combine(
+            maintenanceDao.observeAllTasks(),
+            preferencesStore.preferencesFlow
+        ) { tasks, prefs ->
             val today = scheduleCalculator.today()
             tasks.map { entity ->
                 val spec = Ls450dxSpecs.specFor(entity.taskType)
+                val interval = prefs.effectiveIntervalFor(entity.taskType)
                 val effectiveDue = scheduleCalculator.effectiveDueDate(
                     entity.nextDueDate,
                     entity.snoozedUntilDate
@@ -43,6 +48,8 @@ class MaintenanceRepository(
                 TaskStatus(
                     id = entity.id,
                     spec = spec,
+                    intervalAmount = interval.amount,
+                    intervalUnit = interval.unit,
                     lastCompletedDate = entity.lastCompletedDate,
                     nextDueDate = entity.nextDueDate,
                     snoozedUntilDate = entity.snoozedUntilDate,
@@ -79,12 +86,15 @@ class MaintenanceRepository(
     ) {
         ensureDefaultTasksSeeded()
         val task = maintenanceDao.getTaskByType(taskType) ?: return
+        val interval = preferencesStore.getPreferences().effectiveIntervalFor(taskType)
         val nextDue = scheduleCalculator.computeNextDueDate(
             completedDate = completedDate,
-            intervalAmount = task.intervalAmount,
-            intervalUnit = task.intervalUnit
+            intervalAmount = interval.amount,
+            intervalUnit = interval.unit
         )
         val updated = task.copy(
+            intervalAmount = interval.amount,
+            intervalUnit = interval.unit,
             lastCompletedDate = completedDate,
             nextDueDate = nextDue,
             snoozedUntilDate = null
@@ -107,6 +117,68 @@ class MaintenanceRepository(
             )
         )
         preferencesStore.clearLastNotifiedDate(taskType)
+        alarmScheduler.scheduleMaintenanceResync()
+    }
+
+    suspend fun updateTaskInterval(
+        taskType: TaskType,
+        intervalAmount: Int,
+        intervalUnit: IntervalUnit
+    ) {
+        val clamped = intervalAmount.coerceIn(1, 365)
+        preferencesStore.setTaskInterval(taskType, clamped, intervalUnit)
+        ensureDefaultTasksSeeded()
+        val task = maintenanceDao.getTaskByType(taskType) ?: return
+        val lastCompleted = task.lastCompletedDate
+        val updated = if (lastCompleted != null) {
+            task.copy(
+                intervalAmount = clamped,
+                intervalUnit = intervalUnit,
+                nextDueDate = scheduleCalculator.computeNextDueDate(
+                    completedDate = lastCompleted,
+                    intervalAmount = clamped,
+                    intervalUnit = intervalUnit
+                ),
+                snoozedUntilDate = null
+            )
+        } else {
+            task.copy(
+                intervalAmount = clamped,
+                intervalUnit = intervalUnit
+            )
+        }
+        maintenanceDao.updateTask(updated)
+        preferencesStore.clearLastNotifiedDate(taskType)
+        alarmScheduler.scheduleMaintenanceResync()
+    }
+
+    suspend fun resetAllTaskIntervals() {
+        preferencesStore.resetAllTaskIntervals()
+        ensureDefaultTasksSeeded()
+        val tasks = maintenanceDao.getAllTasks()
+        for (task in tasks) {
+            val spec = Ls450dxSpecs.specFor(task.taskType)
+            val lastCompleted = task.lastCompletedDate
+            val updated = if (lastCompleted != null) {
+                task.copy(
+                    intervalAmount = spec.intervalAmount,
+                    intervalUnit = spec.intervalUnit,
+                    nextDueDate = scheduleCalculator.computeNextDueDate(
+                        completedDate = lastCompleted,
+                        intervalAmount = spec.intervalAmount,
+                        intervalUnit = spec.intervalUnit
+                    ),
+                    snoozedUntilDate = null
+                )
+            } else {
+                task.copy(
+                    intervalAmount = spec.intervalAmount,
+                    intervalUnit = spec.intervalUnit
+                )
+            }
+            maintenanceDao.updateTask(updated)
+            preferencesStore.clearLastNotifiedDate(task.taskType)
+        }
         alarmScheduler.scheduleMaintenanceResync()
     }
 
@@ -141,17 +213,21 @@ class MaintenanceRepository(
         lastCompletedByTask: Map<TaskType, LocalDate>
     ) {
         ensureDefaultTasksSeeded()
+        val prefs = preferencesStore.getPreferences()
         val today = scheduleCalculator.today()
         val tasks = maintenanceDao.getAllTasks()
         for (task in tasks) {
+            val interval = prefs.effectiveIntervalFor(task.taskType)
             val lastDone = lastCompletedByTask[task.taskType] ?: today
             val nextDue = scheduleCalculator.computeNextDueDate(
                 completedDate = lastDone,
-                intervalAmount = task.intervalAmount,
-                intervalUnit = task.intervalUnit
+                intervalAmount = interval.amount,
+                intervalUnit = interval.unit
             )
             maintenanceDao.updateTask(
                 task.copy(
+                    intervalAmount = interval.amount,
+                    intervalUnit = interval.unit,
                     lastCompletedDate = lastDone,
                     nextDueDate = nextDue,
                     snoozedUntilDate = null
@@ -176,15 +252,19 @@ class MaintenanceRepository(
 
     override suspend fun anchorMaintenanceSchedulesToDate(anchorDate: LocalDate) {
         ensureDefaultTasksSeeded()
+        val prefs = preferencesStore.getPreferences()
         val tasks = maintenanceDao.getAllTasks()
         for (task in tasks) {
+            val interval = prefs.effectiveIntervalFor(task.taskType)
             val nextDue = scheduleCalculator.computeNextDueDate(
                 completedDate = anchorDate,
-                intervalAmount = task.intervalAmount,
-                intervalUnit = task.intervalUnit
+                intervalAmount = interval.amount,
+                intervalUnit = interval.unit
             )
             maintenanceDao.updateTask(
                 task.copy(
+                    intervalAmount = interval.amount,
+                    intervalUnit = interval.unit,
                     lastCompletedDate = anchorDate,
                     nextDueDate = nextDue,
                     snoozedUntilDate = null

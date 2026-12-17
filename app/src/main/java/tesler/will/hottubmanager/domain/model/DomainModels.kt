@@ -11,9 +11,23 @@ enum class TaskType(val stableId: Int) {
     TEST_WATER_CHEMISTRY(6)
 }
 
-enum class IntervalUnit {
-    MONTHS,
-    WEEKS
+enum class IntervalUnit(val singularLabel: String, val pluralLabel: String) {
+    DAYS("day", "days"),
+    WEEKS("week", "weeks"),
+    MONTHS("month", "months")
+}
+
+data class TaskInterval(
+    val amount: Int,
+    val unit: IntervalUnit
+) {
+    val label: String
+        get() = formatIntervalLabel(amount, unit)
+}
+
+fun formatIntervalLabel(amount: Int, unit: IntervalUnit): String {
+    val unitLabel = if (amount == 1) unit.singularLabel else unit.pluralLabel
+    return "Every $amount $unitLabel"
 }
 
 enum class SafetyBadge(val label: String, val isWarning: Boolean = false) {
@@ -109,6 +123,8 @@ data class TaskSpec(
 data class TaskStatus(
     val id: Long,
     val spec: TaskSpec,
+    val intervalAmount: Int = spec.intervalAmount,
+    val intervalUnit: IntervalUnit = spec.intervalUnit,
     val lastCompletedDate: LocalDate?,
     val nextDueDate: LocalDate,
     val snoozedUntilDate: LocalDate?,
@@ -116,4 +132,7 @@ data class TaskStatus(
     val daysUntilDue: Long,
     val urgency: UrgencyLevel,
     val isEnabled: Boolean
-)
+) {
+    val intervalLabel: String
+        get() = formatIntervalLabel(intervalAmount, intervalUnit)
+}
