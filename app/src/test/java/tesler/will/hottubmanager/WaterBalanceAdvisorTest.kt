@@ -62,7 +62,7 @@ class WaterBalanceAdvisorTest {
     }
 
     @Test
-    fun `low pH recommends Alkalinity Increaser 3 tablespoons`() {
+    fun `low pH recommends pH Up 1_5 tablespoons`() {
         val advice = advisor.evaluate(
             WaterReadingInput(
                 totalAlkalinityPpm = 90,
@@ -71,8 +71,9 @@ class WaterBalanceAdvisorTest {
         )
         assertEquals(BalanceStep.PH, advice.activeStep)
         assertEquals(ParameterStatus.LOW, advice.phStatus)
-        assertEquals("Alkalinity Increaser", advice.chemicalName)
-        assertEquals("3 tablespoons", advice.doseText)
+        assertEquals("pH Up", advice.chemicalName)
+        assertEquals("1.5 tablespoons", advice.doseText)
+        assertTrue(advice.instructions.contains("1.5 tablespoons of pH Up"))
     }
 
     @Test

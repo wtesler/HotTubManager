@@ -24,6 +24,7 @@ object Ls450dxSpecs {
 
     // Nudge Doses
     const val DOSE_ALKALINITY_INCREASER = "3 tablespoons"
+    const val DOSE_PH_UP = "1.5 tablespoons"
     const val DOSE_PH_DECREASER = "1–2 teaspoons"
     const val DOSE_CALCIUM_INCREASER = "3 tablespoons"
 
@@ -257,7 +258,7 @@ object Ls450dxSpecs {
             title = "Water Chemistry Targets & Nudge Doses",
             items = listOf(
                 "1. Total Alkalinity (FIRST)" to "80–120 ppm • Low: 3 tbsp Alkalinity Increaser • High: 1–2 tsp pH Decreaser",
-                "2. pH (SECOND)" to "7.2–7.8 • High: 1–2 tsp pH Decreaser • Low: 3 tbsp Alkalinity Increaser",
+                "2. pH (SECOND)" to "7.2–7.8 • High: 1–2 tsp pH Decreaser • Low: 1.5 tbsp pH Up",
                 "3. Calcium Hardness (THIRD)" to "150–250 ppm • Low: 3 tbsp Calcium Hardness Increaser",
                 "Circulation Between Additions" to "Wait 15 min with Jets HIGH and Air Valves CLOSED before re-testing"
             )

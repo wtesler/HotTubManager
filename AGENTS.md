@@ -48,7 +48,7 @@ Run from `W:\AndroidProjects\HotTubManager` (or via Android Studio Gradle tools)
 
 ### Strict-Order Water Balancing (`WaterBalanceAdvisor`)
 1. **Total Alkalinity** (`80–120 ppm`) — Low: `3 tbsp` Alkalinity Increaser; High: `1–2 tsp` pH Decreaser.
-2. **pH** (`7.2–7.8`) — Locked in Startup Step 4 until TA is in range. High: `1–2 tsp` pH Decreaser; Low: `3 tbsp` Alkalinity Increaser.
+2. **pH** (`7.2–7.8`) — Locked in Startup Step 4 until TA is in range. High: `1–2 tsp` pH Decreaser; Low: `1.5 tbsp` pH Up.
 3. **Calcium Hardness** (`150–250 ppm`) — Locked in Startup Step 4 until TA & pH are in range. Low: `3 tbsp` Calcium Hardness Increaser.
 - Wait **15 minutes** with **Jets HIGH** and **Air Valves CLOSED** between every chemical addition.
 

@@ -30,7 +30,7 @@ Every maintenance cadence, cartridge setting, filter-cycle programming sequence,
 
 - **Water Chemistry Logger & Quick Timers**
   - Quick-launch timers: `15m Chem Mix`, `20m Monthly Shock`, `30m Startup Shock`, and `15s F1/F2 Save` (backed by DataStore, a silent chronometer notification, and an `AlarmManager` completion alert).
-  - Test strip logger for **TA (`80–120 ppm`)**, **pH (`7.2–7.8`)**, **CH (`150–250 ppm`)**, Free Chlorine, and Water Temp with live range meters, strict-order dosing guidance (`3 tbsp` / `1–2 tsp`), and Fill Cycle history.
+  - Test strip logger for **TA (`80–120 ppm`)**, **pH (`7.2–7.8`)**, **CH (`150–250 ppm`)**, Free Chlorine, and Water Temp with live range meters, strict-order dosing guidance (`3 tbsp` / `1.5 tbsp` / `1–2 tsp`), and Fill Cycle history.
 
 - **LS450DX Guide, Searchable History & Notification Settings**
   - Offline hardware quick-reference card, searchable/filterable Maintenance History log, reminder/alarm settings, and a **Send Test Notification** button.

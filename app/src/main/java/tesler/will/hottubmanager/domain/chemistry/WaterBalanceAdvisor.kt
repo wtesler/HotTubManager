@@ -205,9 +205,9 @@ class WaterBalanceAdvisor {
                     isPhLocked = isPhLocked,
                     isChLocked = isChLocked,
                     headline = "Step 2: pH is Low (${input.ph})",
-                    chemicalName = "Alkalinity Increaser",
-                    doseText = Ls450dxSpecs.DOSE_ALKALINITY_INCREASER,
-                    instructions = "Add ${Ls450dxSpecs.DOSE_ALKALINITY_INCREASER} of Alkalinity Increaser. Run jets on HIGH with air valves CLOSED for 15 minutes, then re-test before adjusting Calcium Hardness.",
+                    chemicalName = "pH Up",
+                    doseText = Ls450dxSpecs.DOSE_PH_UP,
+                    instructions = "Add ${Ls450dxSpecs.DOSE_PH_UP} of pH Up. Run jets on HIGH with air valves CLOSED for 15 minutes, then re-test before adjusting Calcium Hardness.",
                     needs15MinWaitTimer = true,
                     isFullyBalanced = false
                 )
